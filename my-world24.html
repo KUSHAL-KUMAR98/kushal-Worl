@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My World</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Space+Mono&display=swap');
+
+:root {
+  --bg: #07080c;
+  --bg2: #0c0e15;
+  --bg3: #11131c;
+  --card: #0f1119;
+  --border: rgba(255,255,255,0.08);
+  --border-lit: rgba(255,255,255,0.15);
+  --text: #e8eaf2;
+  --muted: #7a7f96;
+  --dim: #3a3f54;
+  --accent: #7c6af7;
+  --accent2: #f06a6a;
+  --accent3: #4ecdc4;
+  --accent4: #f7c948;
+  --accent5: #6abe8e;
+  --mono: 'Space Mono', monospace;
+  --sans: 'Space Grotesk', sans-serif;
+  --serif: 'Playfair Display', serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.6; overflow-x: hidden; }
+
+#bg-canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+.site-wrap { position: relative; z-index: 1; }
+
+nav {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(7,8,12,0.88);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 2rem;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 58px;
+}
+.nav-logo { font-family: var(--mono); font-size: 0.78rem; color: var(--accent); letter-spacing: 0.08em; cursor: pointer; }
+.nav-links { display: flex; gap: 0.2rem; list-style: none; flex-wrap: wrap; }
+.nav-links a { color: var(--muted); text-decoration: none; font-size: 0.78rem; padding: 0.35rem 0.65rem; border-radius: 6px; transition: all 0.2s; letter-spacing: 0.04em; cursor: pointer; }
+.nav-links a:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+.sync-btn { background: transparent; border: 1px solid var(--border-lit); color: var(--muted); font-size: 0.75rem; font-family: var(--mono); padding: 0.3rem 0.75rem; border-radius: 6px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
+.sync-btn:hover { color: var(--text); border-color: var(--accent); }
+.sync-btn.synced { border-color: var(--accent5); color: var(--accent5); }
+.sync-btn.syncing { border-color: var(--accent4); color: var(--accent4); }
+.sync-btn.error { border-color: var(--accent2); color: var(--accent2); }
+
+/* SYNC MODAL */
+.sync-modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 600; align-items: center; justify-content: center; padding: 1rem; }
+.sync-modal-overlay.open { display: flex; }
+.sync-modal { background: #0e1018; border: 1px solid var(--border-lit); border-radius: 20px; padding: 2rem; max-width: 480px; width: 100%; position: relative; }
+.sync-modal h3 { font-family: var(--serif); font-size: 1.4rem; font-style: italic; margin-bottom: 0.5rem; }
+.sync-modal .sync-intro { font-size: 0.82rem; color: var(--muted); line-height: 1.65; margin-bottom: 1.5rem; }
+.sync-modal .sync-intro a { color: var(--accent); }
+.sync-modal .sync-status-bar { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.1em; padding: 0.5rem 0.8rem; border-radius: 7px; margin-bottom: 1.2rem; }
+.sync-modal .sync-status-bar.ok { background: rgba(106,190,142,0.1); color: var(--accent5); border: 1px solid rgba(106,190,142,0.2); }
+.sync-modal .sync-status-bar.not-set { background: rgba(122,127,150,0.1); color: var(--muted); border: 1px solid var(--border); }
+.sync-steps { background: var(--bg3); border-radius: 10px; padding: 1rem 1.2rem; margin-bottom: 1.2rem; font-size: 0.8rem; color: var(--muted); line-height: 2; }
+.sync-steps ol { padding-left: 1.2rem; }
+.sync-steps a { color: var(--accent); }
+
+.hero {
+  min-height: 92vh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 6rem 2rem 4rem; position: relative;
+}
+.hero-orbs { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.orb { position: absolute; border-radius: 50%; filter: blur(90px); }
+.orb1 { width: 600px; height: 600px; background: #2a1f6e; top: -150px; left: -150px; opacity: 0.5; }
+.orb2 { width: 400px; height: 400px; background: #6e1f1f; bottom: 0; right: -80px; opacity: 0.4; }
+.orb3 { width: 350px; height: 350px; background: #1f4a3a; top: 40%; left: 30%; opacity: 0.35; }
+
+.hero-eyebrow { font-family: var(--mono); font-size: 0.68rem; color: var(--accent); letter-spacing: 0.3em; text-transform: uppercase; margin-bottom: 1.5rem; opacity: 0.85; }
+.hero h1 { font-family: var(--serif); font-size: clamp(2.8rem, 7vw, 6rem); font-weight: 700; line-height: 1.05; margin-bottom: 1.5rem; letter-spacing: -0.02em; }
+.hero h1 em { font-style: italic; color: var(--accent); }
+.hero-sub { font-size: 1rem; color: var(--muted); max-width: 480px; margin: 0 auto 2.5rem; line-height: 1.75; }
+
+.editable-field { cursor: text; border-bottom: 1px dashed transparent; transition: border-color 0.2s; }
+.editable-field:hover { border-color: var(--dim); }
+.editable-field:focus { outline: none; border-color: var(--accent); }
+
+.scroll-hint {
+  position: absolute; bottom: 2rem; left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 0.4rem;
+  color: var(--dim); font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.2em;
+  animation: scrollbounce 2s ease-in-out infinite; cursor: pointer;
+}
+.scroll-hint::after { content: ''; width: 1px; height: 36px; background: linear-gradient(to bottom, var(--dim), transparent); }
+@keyframes scrollbounce { 0%,100%{transform:translateX(-50%) translateY(0)} 50%{transform:translateX(-50%) translateY(6px)} }
+
+.cat-nav { display: flex; gap: 0.6rem; flex-wrap: wrap; justify-content: center; padding: 2rem 1rem; max-width: 950px; margin: 0 auto; }
+.cat-btn { padding: 0.5rem 1.2rem; border-radius: 50px; border: 1px solid var(--border-lit); background: var(--card); color: var(--muted); font-size: 0.8rem; font-family: var(--sans); cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 0.4rem; }
+.cat-btn:hover { color: var(--text); background: var(--bg3); }
+.cat-btn.active { color: #fff; border-color: transparent; }
+.cat-btn.c-poetry.active { background: var(--accent); }
+.cat-btn.c-rides.active { background: var(--accent2); }
+.cat-btn.c-camping.active { background: var(--accent3); color: #07080c; }
+.cat-btn.c-trekking.active { background: var(--accent4); color: #07080c; }
+.cat-btn.c-academia.active { background: var(--accent5); color: #07080c; }
+.cat-btn.c-messages { border-color: rgba(124,106,247,0.4); }
+
+.section-wrap { padding: 4rem 2rem; max-width: 1100px; margin: 0 auto; }
+.section-divider { width: 100%; height: 1px; background: var(--border); max-width: 1100px; margin: 0 auto; }
+
+.section-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.2rem; flex-wrap: wrap; }
+.section-tag { font-family: var(--mono); font-size: 0.65rem; color: var(--muted); letter-spacing: 0.2em; flex-shrink: 0; }
+.section-title { font-family: var(--serif); font-size: 2rem; font-weight: 700; }
+.section-line { flex: 1; height: 1px; background: var(--border); min-width: 20px; }
+.add-btn { white-space: nowrap; padding: 0.45rem 1rem; border-radius: 7px; border: 1px solid var(--border-lit); background: transparent; color: var(--muted); font-size: 0.78rem; font-family: var(--sans); cursor: pointer; transition: all 0.2s; }
+.add-btn:hover { color: var(--text); background: rgba(255,255,255,0.05); }
+
+.cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.2rem; }
+
+.poem-card { border: 1px solid var(--border); background: var(--card); border-radius: 14px; padding: 1.7rem 1.5rem; transition: all 0.2s; position: relative; }
+.poem-card:hover { border-color: rgba(124,106,247,0.35); background: #14172a; }
+.poem-date { font-family: var(--mono); font-size: 0.62rem; color: var(--dim); letter-spacing: 0.15em; margin-bottom: 0.7rem; }
+.poem-title { font-family: var(--serif); font-size: 1.2rem; font-style: italic; color: var(--text); margin-bottom: 0.8rem; word-wrap: break-word; overflow-wrap: break-word; }
+.poem-excerpt { font-size: 0.86rem; color: var(--muted); line-height: 1.85; white-space: pre-line; word-wrap: break-word; overflow-wrap: break-word; }
+.poem-tag-row { margin-top: 1rem; }
+.p-tag { display: inline-block; font-family: var(--mono); font-size: 0.58rem; color: var(--accent); background: rgba(124,106,247,0.1); border: 1px solid rgba(124,106,247,0.2); padding: 0.18rem 0.55rem; border-radius: 4px; letter-spacing: 0.1em; }
+
+.media-card { border-radius: 16px; overflow: hidden; border: 1px solid var(--border); background: var(--card); transition: all 0.25s; position: relative; min-width: 0; }
+.media-card:hover { transform: translateY(-3px); border-color: var(--border-lit); }
+.media-thumb-ph { width: 100%; height: 190px; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; background: var(--bg3); color: var(--dim); overflow: hidden; position: relative; }
+.media-thumb-ph img, .media-thumb-ph video { width: 100%; height: 190px; object-fit: cover; display: block; }
+.play-badge { position: absolute; bottom: 8px; right: 8px; background: rgba(0,0,0,0.6); color: #fff; font-size: 0.65rem; padding: 0.15rem 0.5rem; border-radius: 4px; font-family: var(--mono); }
+.media-body { padding: 1.1rem 1.2rem; }
+.media-meta-row { font-family: var(--mono); font-size: 0.6rem; color: var(--dim); letter-spacing: 0.1em; margin-bottom: 0.4rem; display: flex; gap: 1rem; flex-wrap: wrap; }
+.media-title { font-size: 1rem; font-weight: 600; color: var(--text); margin-bottom: 0.35rem; word-wrap: break-word; overflow-wrap: break-word; }
+.media-desc { font-size: 0.82rem; color: var(--muted); line-height: 1.6; white-space: pre-line; word-wrap: break-word; overflow-wrap: break-word; }
+.tag-pill { display: inline-block; font-family: var(--mono); font-size: 0.57rem; letter-spacing: 0.08em; padding: 0.17rem 0.5rem; border-radius: 4px; margin-top: 0.7rem; margin-right: 0.3rem; }
+.tag-ride { color: var(--accent2); background: rgba(240,106,106,0.1); border: 1px solid rgba(240,106,106,0.2); }
+.tag-camp { color: var(--accent3); background: rgba(78,205,196,0.1); border: 1px solid rgba(78,205,196,0.2); }
+.tag-trek { color: var(--accent4); background: rgba(247,201,72,0.1); border: 1px solid rgba(247,201,72,0.2); }
+
+.timeline { position: relative; padding-left: 2rem; }
+.timeline::before { content: ''; position: absolute; left: 0; top: 0.5rem; bottom: 0; width: 1px; background: var(--border); }
+.tl-item { position: relative; padding-bottom: 2.5rem; }
+.tl-item::before { content: ''; position: absolute; left: -2.3rem; top: 0.45rem; width: 7px; height: 7px; border-radius: 50%; background: var(--accent5); box-shadow: 0 0 0 3px rgba(106,190,142,0.15); }
+.tl-year { font-family: var(--mono); font-size: 0.62rem; color: var(--accent5); letter-spacing: 0.15em; margin-bottom: 0.3rem; }
+.tl-title { font-size: 1.05rem; font-weight: 600; color: var(--text); margin-bottom: 0.2rem; }
+.tl-place { font-size: 0.85rem; color: var(--muted); margin-bottom: 0.4rem; }
+.tl-desc { font-size: 0.82rem; color: var(--dim); line-height: 1.65; }
+
+.del-btn {
+  position: absolute; top: 0.7rem; right: 0.7rem;
+  background: rgba(240,106,106,0.15); border: 1px solid rgba(240,106,106,0.25);
+  color: var(--accent2); border-radius: 6px; width: 26px; height: 26px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; font-size: 0.75rem; opacity: 0; transition: all 0.2s;
+  z-index: 10;
+}
+.poem-card:hover .del-btn, .media-card:hover .del-btn, .tl-item:hover .del-btn { opacity: 1; }
+.del-btn:hover { background: rgba(240,106,106,0.25); }
+
+
+
+.strip { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 5rem 2rem; text-align: center; background: var(--bg2); position: relative; overflow: hidden; }
+.strip-inner { max-width: 580px; margin: 0 auto; position: relative; z-index: 1; }
+.strip h2 { font-family: var(--serif); font-size: 2.2rem; font-style: italic; margin-bottom: 1rem; }
+.strip p { color: var(--muted); font-size: 0.95rem; margin-bottom: 2rem; line-height: 1.75; }
+
+.btn-row { display: flex; gap: 0.8rem; justify-content: center; flex-wrap: wrap; }
+.btn { padding: 0.65rem 1.5rem; border-radius: 8px; font-family: var(--sans); font-size: 0.85rem; font-weight: 500; cursor: pointer; transition: all 0.2s; text-decoration: none; display: inline-block; border: none; }
+.btn-solid { background: var(--accent); color: #fff; }
+.btn-solid:hover { background: #9483fa; transform: translateY(-2px); }
+.btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border-lit); }
+.btn-ghost:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+
+footer { padding: 2rem; text-align: center; border-top: 1px solid var(--border); }
+footer p { font-family: var(--mono); font-size: 0.65rem; color: var(--dim); letter-spacing: 0.1em; }
+footer p span { color: var(--accent); }
+
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 200; align-items: center; justify-content: center; padding: 1rem; }
+.modal-overlay.open { display: flex; }
+.modal { background: #0e1018; border: 1px solid var(--border-lit); border-radius: 20px; padding: 2rem; max-width: 520px; width: 100%; position: relative; max-height: 88vh; overflow-y: auto; }
+.modal-close { position: absolute; top: 1rem; right: 1rem; background: none; border: none; color: var(--muted); font-size: 1.1rem; cursor: pointer; width: 30px; height: 30px; border-radius: 6px; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+.modal-close:hover { background: rgba(255,255,255,0.06); color: var(--text); }
+.modal h3 { font-family: var(--serif); font-size: 1.4rem; font-style: italic; margin-bottom: 1.5rem; }
+.form-group { margin-bottom: 1rem; }
+.form-group label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 0.35rem; font-family: var(--mono); letter-spacing: 0.08em; }
+.form-group input, .form-group textarea, .form-group select {
+  width: 100%; background: var(--bg3); border: 1px solid var(--border-lit);
+  border-radius: 8px; padding: 0.65rem 0.9rem; color: var(--text);
+  font-family: var(--sans); font-size: 0.9rem; outline: none; transition: border-color 0.2s;
+}
+.form-group input:focus, .form-group textarea:focus, .form-group select:focus { border-color: var(--accent); }
+.form-group textarea { resize: vertical; min-height: 100px; }
+.form-group select option { background: #1a1e2e; }
+.drop-zone { border: 2px dashed var(--border-lit); border-radius: 10px; padding: 1.5rem; text-align: center; cursor: pointer; transition: all 0.2s; color: var(--muted); font-size: 0.85rem; }
+.drop-zone:hover { border-color: var(--accent); color: var(--text); background: rgba(124,106,247,0.04); }
+.photo-prev { display: grid; grid-template-columns: repeat(3,1fr); gap: 0.5rem; margin-top: 0.8rem; }
+.photo-prev img, .photo-prev video { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
+.upload-note { font-family: var(--mono); font-size: 0.6rem; color: var(--dim); margin-top: 0.5rem; line-height: 1.5; }
+
+.fab { position: fixed; bottom: 2rem; right: 2rem; z-index: 150; background: var(--accent); color: #fff; border: none; border-radius: 50%; width: 52px; height: 52px; font-size: 1.4rem; cursor: pointer; box-shadow: 0 8px 32px rgba(124,106,247,0.4); transition: all 0.2s; display: flex; align-items: center; justify-content: center; }
+.fab:hover { background: #9483fa; transform: translateY(-2px) scale(1.05); }
+
+.toast { position: fixed; bottom: 5rem; right: 2rem; background: var(--bg3); border: 1px solid var(--border-lit); border-radius: 10px; padding: 0.7rem 1.2rem; font-size: 0.82rem; color: var(--text); z-index: 300; transform: translateY(20px); opacity: 0; transition: all 0.3s; pointer-events: none; }
+.toast.show { transform: translateY(0); opacity: 1; }
+
+.edit-hint { font-family: var(--mono); font-size: 0.6rem; color: var(--dim); letter-spacing: 0.12em; padding: 0 0 1rem 0; }
+
+/* STORY OVERLAY */
+.story-overlay {
+  display: none;
+  position: fixed; inset: 0; z-index: 500;
+  background: var(--bg);
+  overflow-y: auto;
+}
+.story-overlay.open { display: block; }
+.story-page { max-width: 720px; margin: 0 auto; padding: 3rem 2rem 6rem; }
+.story-close {
+  background: var(--card); border: 1px solid var(--border-lit); color: var(--muted);
+  padding: 0.5rem 1.1rem; border-radius: 50px; font-family: var(--sans); font-size: 0.82rem;
+  cursor: pointer; margin-bottom: 2rem; transition: all 0.2s;
+}
+.story-close:hover { color: var(--text); background: var(--bg3); }
+.story-tag { font-family: var(--mono); font-size: 0.68rem; color: var(--accent); letter-spacing: 0.12em; margin-bottom: 1rem; text-transform: uppercase; }
+.story-title { font-family: var(--serif); font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; margin-bottom: 1.8rem; line-height: 1.15; }
+.story-body { font-size: 1.02rem; color: var(--text); line-height: 1.95; white-space: pre-line; }
+@media (max-width: 600px) { .story-page { padding: 2rem 1.2rem 4rem; } }
+
+
+
+@media (max-width: 600px) {
+  nav { padding: 0 1rem; }
+  .nav-links { display: none; }
+  .section-wrap { padding: 3rem 1rem; }
+  .hero h1 { font-size: 2.5rem; }
+}
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<div class="site-wrap">
+
+<nav>
+  <div class="nav-logo" onclick="scrollToTop()">// <span id="site-name" contenteditable="true" spellcheck="false" style="color:var(--accent)">your.world</span></div>
+  <ul class="nav-links">
+    <li><a onclick="scrollToId('poetry')">Poetry</a></li>
+    <li><a onclick="scrollToId('rides')">Rides</a></li>
+    <li><a onclick="scrollToId('camping')">Camping</a></li>
+    <li><a onclick="scrollToId('trekking')">Trekking</a></li>
+    <li><a onclick="scrollToId('academia')">Academia</a></li>
+    <li><a onclick="scrollToId('about')">About</a></li>
+  </ul>
+  <button class="sync-btn" id="sync-btn" onclick="openSyncModal()" title="Cloud Sync Settings">
+    <span id="sync-icon">☁</span> <span id="sync-label">Sync</span>
+  </button>
+</nav>
+
+<div class="hero">
+  <div class="hero-orbs">
+    <div class="orb orb1"></div>
+    <div class="orb orb2"></div>
+    <div class="orb orb3"></div>
+  </div>
+  <h1>
+    <span id="hero-line1" contenteditable="true" spellcheck="false" class="editable-field" style="display:block">Words. Roads.</span>
+    <em id="hero-line2" contenteditable="true" spellcheck="false" class="editable-field" style="display:block">Summits.</em>
+    <span id="hero-line3" contenteditable="true" spellcheck="false" class="editable-field" style="display:block">Stars.</span>
+  </h1>
+  <p><span id="hero-sub" contenteditable="true" spellcheck="false" class="editable-field" style="font-size:1rem;color:var(--muted);display:block;max-width:480px;margin:1rem auto 2rem;line-height:1.75">A poet who rides motorcycles, sleeps under stars, climbs mountains, and also happens to be a researcher. This site is where those lives meet.</span></p>
+  <div class="btn-row">
+    <a class="btn btn-solid" onclick="scrollToId('poetry')">Explore my world</a>
+    <a class="btn btn-ghost" onclick="scrollToId('about')">About me</a>
+  </div>
+  <div class="scroll-hint" onclick="scrollToId('poetry')">scroll</div>
+</div>
+
+<div class="cat-nav">
+  <button class="cat-btn c-poetry active" onclick="setActiveCat(this,'poetry')">✦ Poetry</button>
+  <button class="cat-btn c-rides" onclick="setActiveCat(this,'rides')">⬡ Bike trips</button>
+  <button class="cat-btn c-camping" onclick="setActiveCat(this,'camping')">◈ Camping</button>
+  <button class="cat-btn c-trekking" onclick="setActiveCat(this,'trekking')">△ Trekking</button>
+  <button class="cat-btn c-academia" onclick="setActiveCat(this,'academia')">⊡ Academia</button>
+</div>
+
+<div class="section-divider"></div>
+
+<div class="section-wrap" id="poetry">
+  <div class="section-header">
+    <span class="section-tag">01</span>
+    <h2 class="section-title">Poetry</h2>
+    <div class="section-line"></div>
+    <button class="add-btn" onclick="openModal('poetry')">+ Add poem</button>
+  </div>
+  <div class="edit-hint">hover any card to delete it</div>
+  <div class="cards-grid" id="poetry-grid"></div>
+</div>
+
+<div class="section-divider"></div>
+
+<div class="section-wrap" id="rides">
+  <div class="section-header">
+    <span class="section-tag">02</span>
+    <h2 class="section-title">Bike trips</h2>
+    <div class="section-line"></div>
+    <button class="add-btn" onclick="openModal('rides')">+ Add trip</button>
+  </div>
+  <div class="edit-hint">hover any card to delete it</div>
+  <div class="cards-grid" id="rides-grid"></div>
+</div>
+
+<div class="section-divider"></div>
+
+<div class="section-wrap" id="camping">
+  <div class="section-header">
+    <span class="section-tag">03</span>
+    <h2 class="section-title">Camping</h2>
+    <div class="section-line"></div>
+    <button class="add-btn" onclick="openModal('camping')">+ Add camp</button>
+  </div>
+  <div class="edit-hint">hover any card to delete it</div>
+  <div class="cards-grid" id="camping-grid"></div>
+</div>
+
+<div class="section-divider"></div>
+
+<div class="section-wrap" id="trekking">
+  <div class="section-header">
+    <span class="section-tag">04</span>
+    <h2 class="section-title">Trekking</h2>
+    <div class="section-line"></div>
+    <button class="add-btn" onclick="openModal('trekking')">+ Add trek</button>
+  </div>
+  <div class="edit-hint">hover any card to delete it</div>
+  <div class="cards-grid" id="trekking-grid"></div>
+</div>
+
+<div class="section-divider"></div>
+
+<div class="section-wrap" id="academia">
+  <div class="section-header">
+    <span class="section-tag">05</span>
+    <h2 class="section-title">Academic journey</h2>
+    <div class="section-line"></div>
+    <button class="add-btn" onclick="openModal('academia')">+ Add milestone</button>
+  </div>
+  <div class="edit-hint">hover to delete</div>
+  <div class="timeline" id="academia-grid" style="margin-top:0.5rem"></div>
+</div>
+
+<div class="section-divider"></div>
+
+
+<div class="strip" id="about">
+  <div class="strip-inner">
+    <h2>Hello, I'm <em><span id="about-name" contenteditable="true" spellcheck="false" class="editable-field">Your Name</span></em></h2>
+    <p><span id="about-bio" contenteditable="true" spellcheck="false" class="editable-field">This site is where poetry, motorcycle roads, mountain trails, quiet nights under the sky, and academic life all come together — a record of the journey, one entry at a time.</span></p>
+    <div class="btn-row">
+      <a id="about-email-btn" href="mailto:you@email.com" class="btn btn-solid">Say hello</a>
+      <a id="about-insta-btn" href="https://instagram.com" target="_blank" class="btn btn-ghost">Instagram ↗</a>
+    </div>
+    <div style="margin-top:1.5rem;display:flex;gap:0.8rem;justify-content:center;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:0.4rem">
+        <span style="font-size:0.72rem;color:var(--muted);font-family:var(--mono)">EMAIL:</span>
+        <span id="about-email" contenteditable="true" spellcheck="false" class="editable-field" style="font-size:0.82rem;color:var(--accent)">you@email.com</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:0.4rem">
+        <span style="font-size:0.72rem;color:var(--muted);font-family:var(--mono)">INSTA:</span>
+        <span id="about-insta" contenteditable="true" spellcheck="false" class="editable-field" style="font-size:0.82rem;color:var(--accent)">@yourhandle</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <p>made with heart · <span id="footer-name" contenteditable="true" spellcheck="false">your.world</span> · 2026</p>
+</footer>
+
+</div>
+
+<div class="story-overlay" id="storyOverlay"></div>
+
+<!-- CLOUD SYNC MODAL -->
+<div class="sync-modal-overlay" id="syncModal">
+  <div class="sync-modal">
+    <button class="modal-close" onclick="closeSyncModal()">✕</button>
+    <h3>☁ Cloud Sync</h3>
+    <p class="sync-intro">Sync your data across all devices using <a href="https://jsonbin.io" target="_blank">JSONBin.io</a> — a free cloud storage service. Set it up once and your entries will be available everywhere.</p>
+
+    <div id="sync-status-bar" class="sync-status-bar not-set">⬤ &nbsp;Not connected — data saved locally only</div>
+
+    <div class="sync-steps">
+      <strong style="color:var(--text);font-size:0.78rem;">One-time setup (2 minutes):</strong>
+      <ol>
+        <li>Go to <a href="https://jsonbin.io" target="_blank">jsonbin.io</a> → Sign up free</li>
+        <li>Click <strong style="color:var(--text)">API Keys</strong> in the dashboard → copy your <strong style="color:var(--text)">Master Key</strong></li>
+        <li>Click <strong style="color:var(--text)">Bins → Create Bin</strong> → paste <code style="color:var(--accent4);font-size:0.75rem">{}</code> → Save → copy the <strong style="color:var(--text)">Bin ID</strong> from the URL</li>
+        <li>Paste both below and click <strong style="color:var(--text)">Connect</strong></li>
+      </ol>
+    </div>
+
+    <div class="form-group">
+      <label>Master Key (starts with $2b$...)</label>
+      <input type="password" id="sync-apikey" placeholder="Paste your JSONBin Master Key">
+    </div>
+    <div class="form-group">
+      <label>Bin ID (24-character hex string)</label>
+      <input type="text" id="sync-binid" placeholder="e.g. 64a3f8c1e3a82a369f72b1c4">
+    </div>
+
+    <div class="btn-row" style="margin-top:0.5rem">
+      <button class="btn btn-solid" onclick="connectSync()" style="flex:1">Connect &amp; Sync Now</button>
+      <button class="btn btn-ghost" onclick="disconnectSync()" style="color:var(--accent2);border-color:rgba(240,106,106,0.3)">Disconnect</button>
+    </div>
+    <p style="font-size:0.7rem;color:var(--dim);margin-top:1rem;font-family:var(--mono);line-height:1.6;">Your key is stored in this browser's localStorage and never sent anywhere except directly to JSONBin's API.</p>
+  </div>
+</div>
+
+<button class="fab" onclick="openModal('poetry')" title="Add new post">+</button>
+<div class="toast" id="toast"></div>
+
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <h3 id="modal-heading">Add new entry</h3>
+
+    <div class="form-group">
+      <label>Section</label>
+      <select id="m-section" onchange="onSectionChange()">
+        <option value="poetry">Poetry</option>
+        <option value="rides">Bike trips</option>
+        <option value="camping">Camping</option>
+        <option value="trekking">Trekking</option>
+        <option value="academia">Academia</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>Title</label>
+      <input type="text" id="m-title" placeholder="Title of this entry">
+    </div>
+
+    <div class="form-group" id="g-poem">
+      <label>Poem text</label>
+      <textarea id="m-poem" rows="7" placeholder="Your poem here — line breaks will be preserved"></textarea>
+    </div>
+
+    <div class="form-group" id="g-desc" style="display:none">
+      <label>Short summary (shown on the card)</label>
+      <textarea id="m-desc" rows="3" placeholder="A short teaser, 1-2 sentences..."></textarea>
+    </div>
+
+    <div class="form-group" id="g-fullstory" style="display:none">
+      <label>Full story (shown when someone opens it)</label>
+      <textarea id="m-fullstory" rows="8" placeholder="Write the whole story here — as long as you like. Line breaks are preserved."></textarea>
+    </div>
+
+    <div class="form-group" id="g-meta" style="display:none">
+      <label>Distance / Duration / Altitude</label>
+      <input type="text" id="m-meta" placeholder="e.g. 320 km  ·  3 days">
+    </div>
+
+    <div class="form-group">
+      <label>Tags (comma separated)</label>
+      <input type="text" id="m-tags" placeholder="e.g. Himalaya, solo, winter">
+    </div>
+
+    <div class="form-group" id="g-photo">
+      <label>Photos / Videos</label>
+      <div class="drop-zone" onclick="document.getElementById('m-files').click()">
+        📁 Click to upload a photo or short video
+        <input type="file" id="m-files" accept="image/*,video/*" style="display:none" onchange="previewFile(this.files)">
+      </div>
+      <div class="photo-prev" id="m-preview"></div>
+      <div class="upload-note">Large videos may be slow to save in-browser. For best results keep clips under ~20MB.</div>
+    </div>
+
+    <div class="form-group">
+      <label>Date</label>
+      <input type="month" id="m-date">
+    </div>
+
+    <div class="btn-row" style="margin-top:1.2rem">
+      <button class="btn btn-solid" onclick="saveEntry()" style="flex:1">Save</button>
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== BACKGROUND ===== */
+const bgCanvas = document.getElementById('bg-canvas');
+const bgCtx = bgCanvas.getContext('2d');
+let BW, BH;
+function resizeBg() { BW = bgCanvas.width = window.innerWidth; BH = bgCanvas.height = window.innerHeight; }
+resizeBg();
+window.addEventListener('resize', resizeBg);
+
+const stars = [];
+for (let i = 0; i < 160; i++) {
+  stars.push({ x: Math.random(), y: Math.random(), r: Math.random()*1.1+0.2, o: Math.random()*0.6+0.1, speed: Math.random()*0.00015+0.00005 });
+}
+
+function drawMountains() {
+  bgCtx.clearRect(0, 0, BW, BH);
+
+  /* warm sky gradient */
+  const sky = bgCtx.createLinearGradient(0, 0, 0, BH);
+  sky.addColorStop(0, '#10141f');
+  sky.addColorStop(0.45, '#1c1d2e');
+  sky.addColorStop(0.7, '#332840');
+  sky.addColorStop(1, '#0a0a0e');
+  bgCtx.fillStyle = sky;
+  bgCtx.fillRect(0, 0, BW, BH);
+
+  /* soft warm glow near horizon, like a setting sun */
+  const sun = bgCtx.createRadialGradient(BW*0.72, BH*0.46, 0, BW*0.72, BH*0.46, 280);
+  sun.addColorStop(0, 'rgba(247,201,148,0.25)');
+  sun.addColorStop(0.5, 'rgba(240,140,106,0.12)');
+  sun.addColorStop(1, 'rgba(240,140,106,0)');
+  bgCtx.fillStyle = sun;
+  bgCtx.fillRect(0, 0, BW, BH);
+
+  stars.forEach(s => {
+    s.y -= s.speed;
+    if (s.y < 0) { s.y = 1; s.x = Math.random(); }
+    bgCtx.beginPath();
+    bgCtx.arc(s.x*BW, s.y*BH*0.5, s.r, 0, Math.PI*2);
+    bgCtx.fillStyle = `rgba(255,235,210,${s.o*0.7})`;
+    bgCtx.fill();
+  });
+
+  const layers = [
+    { pts: [0,0.78, 0.08,0.58, 0.15,0.65, 0.22,0.48, 0.32,0.62, 0.42,0.44, 0.55,0.60, 0.65,0.42, 0.75,0.55, 0.85,0.40, 0.92,0.52, 1,0.60, 1,1, 0,1], fill:'rgba(64,56,82,0.55)' },
+    { pts: [0,0.85, 0.05,0.70, 0.13,0.78, 0.20,0.63, 0.28,0.72, 0.36,0.58, 0.44,0.68, 0.52,0.55, 0.60,0.66, 0.70,0.52, 0.78,0.64, 0.87,0.50, 0.95,0.68, 1,0.72, 1,1, 0,1], fill:'rgba(40,36,56,0.75)' },
+    { pts: [0,0.92, 0.10,0.82, 0.20,0.88, 0.30,0.76, 0.40,0.84, 0.50,0.74, 0.60,0.82, 0.70,0.70, 0.80,0.80, 0.90,0.72, 1,0.84, 1,1, 0,1], fill:'rgba(20,18,28,0.9)' }
+  ];
+  layers.forEach(layer => {
+    bgCtx.beginPath();
+    for (let i = 0; i < layer.pts.length; i += 2) {
+      const x = layer.pts[i]*BW, y = layer.pts[i+1]*BH;
+      i === 0 ? bgCtx.moveTo(x,y) : bgCtx.lineTo(x,y);
+    }
+    bgCtx.closePath();
+    bgCtx.fillStyle = layer.fill;
+    bgCtx.fill();
+  });
+
+  /* warm horizon haze */
+  const haze = bgCtx.createLinearGradient(0, BH*0.55, 0, BH*0.85);
+  haze.addColorStop(0, 'rgba(240,160,110,0.0)');
+  haze.addColorStop(0.5, 'rgba(220,130,100,0.09)');
+  haze.addColorStop(1, 'rgba(0,0,0,0)');
+  bgCtx.fillStyle = haze;
+  bgCtx.fillRect(0, BH*0.55, BW, BH*0.3);
+
+  requestAnimationFrame(drawMountains);
+}
+drawMountains();
+
+/* ===== STORAGE ===== */
+const DB_KEY = 'myworld_data_v3';
+const CREDS_KEY = 'myworld_cloud_creds';
+
+function getCreds() {
+  try { return JSON.parse(localStorage.getItem(CREDS_KEY)) || {}; }
+  catch(e) { return {}; }
+}
+function saveCreds(creds) {
+  localStorage.setItem(CREDS_KEY, JSON.stringify(creds));
+}
+
+function defaultData() {
+  return {
+    hero: { line1:'Words. Roads.', line2:'Summits.', line3:'Stars.', sub:'A poet who rides motorcycles, sleeps under stars, climbs mountains, and also happens to be a researcher. This site is where those lives meet.' },
+    about: { name:'Your Name', bio:'This site is where poetry, motorcycle roads, mountain trails, quiet nights under the sky, and academic life all come together — a record of the journey, one entry at a time.', email:'you@email.com', insta:'@yourhandle' },
+    siteName: 'your.world',
+    poetry: [], rides: [], camping: [], trekking: [], academia: [], messages: []
+  };
+}
+
+async function loadData() {
+  const creds = getCreds();
+  if (creds.apiKey && creds.binId) {
+    try {
+      const res = await fetch(`https://api.jsonbin.io/v3/b/${creds.binId}/latest`, {
+        headers: { 'X-Master-Key': creds.apiKey, 'X-Bin-Meta': 'false' }
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const data = json.record || json;
+        // Merge with defaultData to ensure all keys exist
+        const merged = Object.assign(defaultData(), data);
+        localStorage.setItem(DB_KEY, JSON.stringify(merged));
+        setSyncStatus('synced');
+        return merged;
+      }
+    } catch(e) {
+      setSyncStatus('error');
+    }
+  }
+  // Fall back to localStorage
+  try { return JSON.parse(localStorage.getItem(DB_KEY)) || defaultData(); }
+  catch(e) { return defaultData(); }
+}
+
+async function saveData(data) {
+  // Always save locally first (instant)
+  try { localStorage.setItem(DB_KEY, JSON.stringify(data)); }
+  catch(e) { showToast('Local storage full — try a smaller photo/video'); }
+
+  // Then push to cloud if configured
+  const creds = getCreds();
+  if (creds.apiKey && creds.binId) {
+    setSyncStatus('syncing');
+    try {
+      const res = await fetch(`https://api.jsonbin.io/v3/b/${creds.binId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Master-Key': creds.apiKey
+        },
+        body: JSON.stringify(data)
+      });
+      if (res.ok) { setSyncStatus('synced'); }
+      else { setSyncStatus('error'); showToast('Cloud sync failed — saved locally'); }
+    } catch(e) {
+      setSyncStatus('error');
+      showToast('Cloud sync failed — saved locally');
+    }
+  }
+}
+
+/* ===== SYNC UI ===== */
+function setSyncStatus(state) {
+  const btn = document.getElementById('sync-btn');
+  const icon = document.getElementById('sync-icon');
+  const label = document.getElementById('sync-label');
+  btn.className = 'sync-btn';
+  if (state === 'synced')  { btn.classList.add('synced');  icon.textContent = '✓'; label.textContent = 'Synced'; }
+  else if (state === 'syncing') { btn.classList.add('syncing'); icon.textContent = '↻'; label.textContent = 'Syncing…'; }
+  else if (state === 'error')   { btn.classList.add('error');   icon.textContent = '✕'; label.textContent = 'Sync error'; }
+  else                          { icon.textContent = '☁'; label.textContent = 'Sync'; }
+}
+
+function openSyncModal() {
+  const creds = getCreds();
+  document.getElementById('sync-apikey').value = creds.apiKey || '';
+  document.getElementById('sync-binid').value  = creds.binId  || '';
+  const bar = document.getElementById('sync-status-bar');
+  if (creds.apiKey && creds.binId) {
+    bar.className = 'sync-status-bar ok';
+    bar.textContent = '⬤  Connected — syncing to JSONBin';
+  } else {
+    bar.className = 'sync-status-bar not-set';
+    bar.textContent = '⬤  Not connected — data saved locally only';
+  }
+  document.getElementById('syncModal').classList.add('open');
+}
+function closeSyncModal() { document.getElementById('syncModal').classList.remove('open'); }
+
+async function connectSync() {
+  const apiKey = document.getElementById('sync-apikey').value.trim();
+  const binId  = document.getElementById('sync-binid').value.trim();
+  if (!apiKey || !binId) { showToast('Please enter both fields'); return; }
+  showToast('Connecting…');
+  // Test the connection
+  try {
+    const res = await fetch(`https://api.jsonbin.io/v3/b/${binId}/latest`, {
+      headers: { 'X-Master-Key': apiKey, 'X-Bin-Meta': 'false' }
+    });
+    if (!res.ok) { showToast('Connection failed — check your key and bin ID'); return; }
+    const json = await res.json();
+    const cloudData = json.record || json;
+    saveCreds({ apiKey, binId });
+    // If cloud bin is empty {}, push local data up; otherwise load cloud data down
+    const isEmpty = !cloudData || Object.keys(cloudData).length === 0 || (!cloudData.poetry && !cloudData.hero);
+    if (isEmpty) {
+      // Push current local data to cloud
+      await saveData(DB);
+      showToast('Connected ✓ — local data uploaded to cloud');
+    } else {
+      // Pull cloud data in
+      DB = Object.assign(defaultData(), cloudData);
+      localStorage.setItem(DB_KEY, JSON.stringify(DB));
+      renderAll();
+      showToast('Connected ✓ — cloud data loaded');
+    }
+    setSyncStatus('synced');
+    const bar = document.getElementById('sync-status-bar');
+    bar.className = 'sync-status-bar ok';
+    bar.textContent = '⬤  Connected — syncing to JSONBin';
+    closeSyncModal();
+  } catch(e) {
+    showToast('Connection failed — check your internet or credentials');
+  }
+}
+
+function disconnectSync() {
+  if (!confirm('Disconnect cloud sync? Your local data stays, but changes won\'t sync to other devices.')) return;
+  localStorage.removeItem(CREDS_KEY);
+  setSyncStatus('local');
+  const bar = document.getElementById('sync-status-bar');
+  bar.className = 'sync-status-bar not-set';
+  bar.textContent = '⬤  Not connected — data saved locally only';
+  document.getElementById('sync-apikey').value = '';
+  document.getElementById('sync-binid').value = '';
+  showToast('Disconnected — saving locally');
+}
+
+document.getElementById('syncModal').addEventListener('click', function(e) { if (e.target === this) closeSyncModal(); });
+
+let DB = defaultData();
+async function init() {
+  DB = await loadData();
+  setupEditables();
+  renderAll();
+}
+init();
+
+/* ===== RENDER ===== */
+function renderAll() {
+  renderSection('poetry'); renderSection('rides'); renderSection('camping'); renderSection('trekking');
+  renderAcademia(); applyHero(); applyAbout();
+}
+function applyHero() {
+  document.getElementById('hero-line1').textContent = DB.hero.line1;
+  document.getElementById('hero-line2').textContent = DB.hero.line2;
+  document.getElementById('hero-line3').textContent = DB.hero.line3;
+  document.getElementById('hero-sub').textContent = DB.hero.sub;
+}
+function applyAbout() {
+  document.getElementById('about-name').textContent = DB.about.name;
+  document.getElementById('about-bio').textContent = DB.about.bio;
+  document.getElementById('about-email').textContent = DB.about.email;
+  document.getElementById('about-insta').textContent = DB.about.insta;
+  document.getElementById('about-email-btn').href = 'mailto:' + DB.about.email;
+  document.getElementById('site-name').textContent = DB.siteName || 'your.world';
+  document.getElementById('footer-name').textContent = DB.siteName || 'your.world';
+}
+function renderSection(section) {
+  const grid = document.getElementById(section + '-grid');
+  grid.innerHTML = '';
+  const items = DB[section] || [];
+  items.forEach((item, idx) => grid.appendChild(makeSectionCard(section, item, idx)));
+  if (items.length === 0) grid.innerHTML = `<div style="color:var(--dim);font-size:0.85rem;padding:1rem 0;font-family:var(--mono);letter-spacing:0.08em">No entries yet — click "+ Add" to begin.</div>`;
+}
+function renderAcademia() {
+  const grid = document.getElementById('academia-grid');
+  grid.innerHTML = '';
+  const items = DB.academia || [];
+  items.forEach((item, idx) => {
+    const div = document.createElement('div');
+    div.className = 'tl-item';
+    div.innerHTML = `
+      <button class="del-btn" onclick="deleteItem('academia',${idx})">✕</button>
+      <div class="tl-year">${item.date || ''}</div>
+      <div class="tl-title">${item.title}</div>
+      <div class="tl-place">${item.tags || ''}</div>
+      <div class="tl-desc">${item.desc || ''}</div>`;
+    grid.appendChild(div);
+  });
+  if (items.length === 0) grid.innerHTML = `<div style="color:var(--dim);font-size:0.85rem;padding:1rem 0;font-family:var(--mono);letter-spacing:0.08em">No milestones yet.</div>`;
+}
+function makeSectionCard(section, item, idx) {
+  const card = document.createElement('div');
+  if (section === 'poetry') {
+    card.className = 'poem-card';
+    card.style.cursor = 'pointer';
+    const tagHtml = item.tags ? `<div class="poem-tag-row"><span class="p-tag">${item.tags.split(',')[0].trim()}</span></div>` : '';
+    card.innerHTML = `
+      <button class="del-btn" onclick="event.stopPropagation();deleteItem('${section}',${idx})">✕</button>
+      <div class="poem-date">${item.date || ''}</div>
+      <div class="poem-title">${item.title}</div>
+      <div class="poem-excerpt">${item.poem || item.desc || ''}</div>
+      ${tagHtml}`;
+    card.addEventListener('click', () => openStory(section, idx));
+  } else {
+    card.className = 'media-card';
+    card.style.cursor = 'pointer';
+    const sym = section === 'rides' ? '⬡' : section === 'camping' ? '◈' : '△';
+    const tagCls = section === 'rides' ? 'tag-ride' : section === 'camping' ? 'tag-camp' : 'tag-trek';
+    const tagHtml = item.tags ? item.tags.split(',').slice(0,3).map(t => `<span class="tag-pill ${tagCls}">${t.trim()}</span>`).join('') : '';
+    let mediaHtml;
+    if (item.mediaType === 'video' && item.media) {
+      mediaHtml = `<div class="media-thumb-ph"><video src="${item.media}" muted loop playsinline onmouseover="this.play()" onmouseout="this.pause()"></video><span class="play-badge">▶ video</span></div>`;
+    } else if (item.media) {
+      mediaHtml = `<div class="media-thumb-ph"><img src="${item.media}" alt="${item.title}"></div>`;
+    } else {
+      mediaHtml = `<div class="media-thumb-ph">${sym}</div>`;
+    }
+    card.innerHTML = `
+      <button class="del-btn" onclick="event.stopPropagation();deleteItem('${section}',${idx})">✕</button>
+      ${mediaHtml}
+      <div class="media-body">
+        <div class="media-meta-row"><span>${item.date || ''}</span>${item.meta ? `<span>${item.meta}</span>` : ''}</div>
+        <div class="media-title">${item.title}</div>
+        <div class="media-desc">${item.desc || ''}</div>
+        ${tagHtml}
+      </div>`;
+    card.addEventListener('click', () => openStory(section, idx));
+  }
+  return card;
+}
+
+/* ===== STORY DETAIL VIEW ===== */
+function openStory(section, idx) {
+  const item = DB[section][idx];
+  if (!item) return;
+  const overlay = document.getElementById('storyOverlay');
+  const sym = section === 'rides' ? '⬡' : section === 'camping' ? '◈' : section === 'trekking' ? '△' : '✦';
+
+  let mediaHtml = '';
+  if (item.mediaType === 'video' && item.media) {
+    mediaHtml = `<video src="${item.media}" controls style="width:100%;border-radius:14px;margin-bottom:1.5rem;max-height:480px;object-fit:cover"></video>`;
+  } else if (item.media) {
+    mediaHtml = `<img src="${item.media}" alt="${item.title}" style="width:100%;border-radius:14px;margin-bottom:1.5rem;max-height:480px;object-fit:cover">`;
+  }
+
+  const tagHtml = item.tags ? item.tags.split(',').map(t => `<span class="p-tag" style="margin-right:0.4rem">${t.trim()}</span>`).join('') : '';
+  const bodyText = section === 'poetry' ? (item.poem || '') : (item.fullStory || item.desc || '');
+
+  overlay.innerHTML = `
+    <div class="story-page">
+      <button class="story-close" onclick="closeStory()">← Back to site</button>
+      <div class="story-tag">${sym} ${section.charAt(0).toUpperCase()+section.slice(1)} ${item.date ? ' · ' + item.date : ''}${item.meta ? ' · ' + item.meta : ''}</div>
+      <h1 class="story-title">${item.title}</h1>
+      ${mediaHtml}
+      <div class="story-body">${bodyText.replace(/\n/g,'<br>')}</div>
+      <div style="margin-top:2rem">${tagHtml}</div>
+    </div>
+  `;
+  overlay.classList.add('open');
+  window.scrollTo({top:0, behavior:'instant'});
+}
+function closeStory() {
+  document.getElementById('storyOverlay').classList.remove('open');
+}
+
+function deleteItem(section, idx) {
+  if (!confirm('Delete this entry?')) return;
+  DB[section].splice(idx, 1);
+  saveData(DB);
+  if (section === 'academia') renderAcademia(); else renderSection(section);
+  showToast('Entry deleted');
+}
+
+/* ===== ADD/EDIT MODAL ===== */
+let uploadedMedia = null;
+let uploadedMediaType = null;
+
+function openModal(section) {
+  document.getElementById('addModal').classList.add('open');
+  document.getElementById('m-section').value = section;
+  onSectionChange();
+  uploadedMedia = null; uploadedMediaType = null;
+  document.getElementById('m-preview').innerHTML = '';
+  document.getElementById('m-title').value = '';
+  document.getElementById('m-poem').value = '';
+  document.getElementById('m-desc').value = '';
+  document.getElementById('m-fullstory').value = '';
+  document.getElementById('m-tags').value = '';
+  document.getElementById('m-meta').value = '';
+  document.getElementById('m-date').value = '';
+  document.getElementById('m-files').value = '';
+}
+function closeModal() { document.getElementById('addModal').classList.remove('open'); }
+function onSectionChange() {
+  const s = document.getElementById('m-section').value;
+  const titles = { poetry:'Add a poem', rides:'Add a bike trip', camping:'Add a camping trip', trekking:'Add a trek', academia:'Add academic milestone' };
+  document.getElementById('modal-heading').textContent = titles[s] || 'Add entry';
+  document.getElementById('g-poem').style.display = s === 'poetry' ? 'block' : 'none';
+  document.getElementById('g-desc').style.display = s !== 'poetry' ? 'block' : 'none';
+  document.getElementById('g-fullstory').style.display = (s !== 'poetry' && s !== 'academia') ? 'block' : 'none';
+  document.getElementById('g-meta').style.display = (s !== 'poetry' && s !== 'academia') ? 'block' : 'none';
+  document.getElementById('g-photo').style.display = (s !== 'poetry' && s !== 'academia') ? 'block' : 'none';
+}
+function previewFile(files) {
+  const prev = document.getElementById('m-preview');
+  prev.innerHTML = '';
+  const file = files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    uploadedMedia = e.target.result;
+    if (file.type.startsWith('video/')) {
+      uploadedMediaType = 'video';
+      const v = document.createElement('video');
+      v.src = uploadedMedia; v.muted = true; v.controls = true;
+      prev.appendChild(v);
+    } else {
+      uploadedMediaType = 'image';
+      const img = document.createElement('img');
+      img.src = uploadedMedia;
+      prev.appendChild(img);
+    }
+  };
+  reader.readAsDataURL(file);
+}
+function saveEntry() {
+  const s = document.getElementById('m-section').value;
+  const title = document.getElementById('m-title').value.trim();
+  if (!title) { showToast('Please enter a title'); return; }
+  const rawDate = document.getElementById('m-date').value;
+  const dateLabel = rawDate ? new Date(rawDate + '-01').toLocaleDateString('en-US', {month:'long', year:'numeric'}) : '';
+  const entry = {
+    title,
+    tags: document.getElementById('m-tags').value.trim(),
+    date: dateLabel,
+    poem: document.getElementById('m-poem').value.trim(),
+    desc: document.getElementById('m-desc').value.trim(),
+    fullStory: document.getElementById('m-fullstory').value.trim(),
+    meta: document.getElementById('m-meta').value.trim(),
+    media: uploadedMedia || null,
+    mediaType: uploadedMediaType || null
+  };
+  DB[s].unshift(entry);
+  saveData(DB);
+  if (s === 'academia') renderAcademia(); else renderSection(s);
+  closeModal();
+  showToast('Saved ✓');
+  scrollToId(s);
+}
+
+/* ===== EDITABLE FIELDS ===== */
+function setupEditables() {
+  const fields = {
+    'hero-line1': () => { DB.hero.line1 = document.getElementById('hero-line1').textContent; saveData(DB); },
+    'hero-line2': () => { DB.hero.line2 = document.getElementById('hero-line2').textContent; saveData(DB); },
+    'hero-line3': () => { DB.hero.line3 = document.getElementById('hero-line3').textContent; saveData(DB); },
+    'hero-sub': () => { DB.hero.sub = document.getElementById('hero-sub').textContent; saveData(DB); },
+    'about-name': () => { DB.about.name = document.getElementById('about-name').textContent; saveData(DB); },
+    'about-bio': () => { DB.about.bio = document.getElementById('about-bio').textContent; saveData(DB); },
+    'about-email': () => { DB.about.email = document.getElementById('about-email').textContent; document.getElementById('about-email-btn').href = 'mailto:' + DB.about.email; saveData(DB); },
+    'about-insta': () => { DB.about.insta = document.getElementById('about-insta').textContent; saveData(DB); },
+    'site-name': () => { DB.siteName = document.getElementById('site-name').textContent; document.getElementById('footer-name').textContent = DB.siteName; saveData(DB); },
+    'footer-name': () => { DB.siteName = document.getElementById('footer-name').textContent; document.getElementById('site-name').textContent = DB.siteName; saveData(DB); }
+  };
+  Object.entries(fields).forEach(([id, fn]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('blur', fn);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' && el.id !== 'hero-sub' && el.id !== 'about-bio') { e.preventDefault(); el.blur(); } });
+  });
+}
+
+/* ===== UTILS ===== */
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+function scrollToId(id) { document.getElementById(id).scrollIntoView({ behavior:'smooth' }); }
+function scrollToTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
+function setActiveCat(btn, id) {
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  scrollToId(id);
+}
+
+document.getElementById('addModal').addEventListener('click', function(e) { if (e.target === this) closeModal(); });
+
+/* ===== INIT is handled above by init() ===== */
+</script>
+</body>
+</html>
